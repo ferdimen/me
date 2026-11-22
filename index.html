@@ -676,7 +676,7 @@ Seyahat felsefesimde "görünmezlik" ve "hamlık" ön plandadır. Popüler rotal
         // KRONOLOJİ / TIMELINE VERİ MERKEZİ (EKLEME, ÇIKARMA VE DÜZENLEMEYİ BURADAN YAP)
         // =========================================================================
 
-// Kesintisiz Timeline - Anlık Yıl Değişimi ve Çift Yönlü Parlama Animasyonu
+// Kesintisiz Timeline - Anlık Yıl Değişimi, Parlama ve Buton Animasyonlu Motor
 function generateTimeline(turlarVerisi) {
     const container = document.getElementById('timeline-container');
     if (!container) return;
@@ -696,14 +696,15 @@ function generateTimeline(turlarVerisi) {
     const kartUret = (tur, sideClass) => {
         if (!tur) return '';
 
-        const imgHtml = tur.resim 
-            ? `<div class="card-media"><img src="${tur.resim}" alt="${tur.baslik}"></div>` 
+        const imgHtml = tur.kapakresmi 
+            ? `<div class="card-media"><img src="${tur.kapakresmi}" alt="${tur.baslik}"></div>` 
             : '';
 
+        // Butonlar ve Animasyon Sınıfları (linkblogUrl yerine url kullanılıyor)
         const linkHtml = (tur.linkUrl && tur.linkMetni) 
             ? `<a href="${tur.linkUrl}" target="_blank" class="timeline-btn primary-btn">${tur.linkMetni}</a>` : '';
-        const linkBlog = (tur.linkblogUrl && tur.linkblogMetni) 
-            ? `<a href="${tur.linkblogUrl}" target="_blank" class="timeline-btn secondary-btn">${tur.linkblogMetni}</a>` : '';
+        const linkBlog = (tur.url && tur.linkblogMetni) 
+            ? `<a href="${tur.url}" target="_blank" class="timeline-btn secondary-btn">${tur.linkblogMetni}</a>` : '';
 
         // Metin Uzunluğu Kontrolü
         const aciklama = tur.aciklama || '';
@@ -722,9 +723,12 @@ function generateTimeline(turlarVerisi) {
             aciklamaHtml = `<p class="card-desc">${aciklama}</p>`;
         }
 
-        // Yıl Bilgisini Ayıkla
+        // Tarih Bilgisini İşleme (Çoklu tarihlerde virgül ile ayrılan ilk tarihi baz al)
         const hamTarih = tur.tarih || '';
-        const matchYil = hamTarih.match(/\d{4}/);
+        const ilkTarih = hamTarih.split(',')[0].trim(); // Örn: "2026-09-27 , 2026-10-05" -> "2026-09-27"
+        
+        // İlk tarihten yıl bilgisini ayıkla
+        const matchYil = ilkTarih.match(/\d{4}/);
         const gosterilecekYil = matchYil ? matchYil[0] : hamTarih;
 
         return `
@@ -778,14 +782,13 @@ function toggleStickyText(btn) {
     }
 }
 
-// Hassas Scroll Takibi ve Eşzamanlı Parlama Motoru
+// Scroll Takibi ve Eşzamanlı Parlama Motoru
 function initStickyYearObserver() {
     const badge = document.getElementById('sticky-year-badge');
     const cards = document.querySelectorAll('.sticky-card-box[data-year]');
 
     if (!badge || cards.length === 0) return;
 
-    // Ekranın tam ortasını (yatay çizgi hizasını) kesim noktası yapıyoruz
     const observerOptions = {
         root: null,
         rootMargin: '-50% 0px -50% 0px',
@@ -798,16 +801,14 @@ function initStickyYearObserver() {
                 const activeYear = entry.target.getAttribute('data-year');
                 
                 if (activeYear && badge.textContent !== activeYear) {
-                    // 1. Ortadaki Yıl Rozetini Güncelle ve Parlat
                     badge.textContent = activeYear;
                     badge.classList.remove('badge-pulse');
-                    void badge.offsetWidth; // Reflow tetikleme
+                    void badge.offsetWidth;
                     badge.classList.add('badge-pulse');
 
-                    // 2. O Yıla Ait Tüm Kartların Çerçevelerini Parlat
                     document.querySelectorAll(`.sticky-card-box[data-year="${activeYear}"] .sticky-card-node`).forEach(node => {
                         node.classList.remove('card-glow');
-                        void node.offsetWidth; // Reflow tetikleme
+                        void node.offsetWidth;
                         node.classList.add('card-glow');
                     });
                 }
@@ -818,33 +819,55 @@ function initStickyYearObserver() {
     cards.forEach(card => observer.observe(card));
 }
 
-    // JSON Verisini Çekme ve Başlatma Bölümü
-    // Tarayıcı eski veriyi önbelleğe almasın diye sonuna anlık zaman damgası ekliyoruz (?v=...)
-    fetch('data/timeline.json?v=' + new Date().getTime())
-        .then(res => {
-            if (!res.ok) throw new Error("JSON dosyası yüklenemedi!");
-            return res.json();
-        })
-        .then(data => {
-            // Gelen veriyi timeline motoruna gönderiyoruz
-            generateTimeline(data);
-        })
-        .catch(err => console.error("Hata:", err));
+// Sayfa Yüklendiğinde Verileri Çekme, Birleştirme, Tersten Sıralama ve Başlatma
+document.addEventListener("DOMContentLoaded", function() {
+    const timestamp = new Date().getTime();
 
-        // Sayfa Yüklendiğinde Tetiklenecekler
-        document.addEventListener("DOMContentLoaded", function() {
-            // 1. Önce listeye göre Kronolojiyi oluştur
-            generateTimeline();
+    Promise.all([
+        fetch('data/timeline.json?v=' + timestamp)
+            .then(res => {
+                if (!res.ok) throw new Error("data/timeline.json yüklenemedi!");
+                return res.json();
+            })
+            .catch(err => {
+                console.error("Timeline JSON Hatası:", err);
+                return [];
+            }),
+        fetch('yazilar/yazilar.json?v=' + timestamp)
+            .then(res => {
+                if (!res.ok) throw new Error("yazilar/yazilar.json yüklenemedi!");
+                return res.json();
+            })
+            .catch(err => {
+                console.error("Yazılar JSON Hatası:", err);
+                return [];
+            })
+    ])
+    .then(([timelineData, yazilarData]) => {
+        const aktifTimeline = timelineData.filter(item => item.timeline && item.timeline.toLowerCase() === 'aktif');
+        const aktifYazilar = yazilarData.filter(item => item.timeline && item.timeline.toLowerCase() === 'aktif');
 
-            // 2. Slider oklarını dinle ve bağla
-            const sliders = document.querySelectorAll('.horizontal-slider');
-            sliders.forEach(slider => {
-                slider.addEventListener('scroll', () => updateArrowVisibility(slider));
-                window.addEventListener('resize', () => updateArrowVisibility(slider));
-                setTimeout(() => updateArrowVisibility(slider), 300);
-            });
+        const birlesmisVeri = [...aktifTimeline, ...aktifYazilar];
+
+        // Tarihlere göre tersten sıralama (En yeni / en büyük tarih en başta yer alır)
+        birlesmisVeri.sort((a, b) => {
+            const tarihA = (a.tarih || '').split(',')[0].trim();
+            const tarihB = (b.tarih || '').split(',')[0].trim();
+            return tarihB.localeCompare(tarihA);
         });
 
+        generateTimeline(birlesmisVeri);
+    })
+    .catch(err => console.error("Genel Veri Çekme Hatası:", err));
+
+    // Slider oklarını dinle ve bağla
+    const sliders = document.querySelectorAll('.horizontal-slider');
+    sliders.forEach(slider => {
+        slider.addEventListener('scroll', () => updateArrowVisibility(slider));
+        window.addEventListener('resize', () => updateArrowVisibility(slider));
+        setTimeout(() => updateArrowVisibility(slider), 300);
+    });
+});
 document.addEventListener("DOMContentLoaded", function() {
     // Ayarlar
     const SON_VIDEO = 10; // Slider'da gösterilecek maksimum son video sayısı
