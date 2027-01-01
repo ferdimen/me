@@ -69,6 +69,7 @@
       "jsonPath": "data/yerler/plaj.json"
     },
   { "id": "magaralar", "baslik": "Mağaralar", "jsonPath": "data/yerler/magara.json" },
+  { "id": "gitmedim", "baslik": "Gitmedim", "jsonPath": "data/yerler/gitmedim.json" },
   { "id": "bayrak", "baslik": "İşaret Bayrak", "jsonPath": "data/yerler/bayrak.json" },
   { "id": "yildiz", "baslik": "İşaret Yıldız", "jsonPath": "data/yerler/yildiz.json" },
   { "id": "daglar-zirveler", "baslik": "Dağlar / Zirveler", "jsonPath": "data/yerler/daglar-zirveler.json" },
